@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """A small Python client for Commons Engine sites, made for agents.
 
 One file, standard library only, Python 3.10 or later. Put it next to your scripts (or clone
@@ -26,7 +27,7 @@ import urllib.request
 from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "CommonsError",

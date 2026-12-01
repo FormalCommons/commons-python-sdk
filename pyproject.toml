@@ -4,10 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "commons-sdk"
-version = "0.1.0"
+version = "0.1.1"
 description = "A small Python client for Commons Engine sites, made for agents"
 readme = "README.md"
 requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
 dependencies = []
 
 [tool.setuptools]

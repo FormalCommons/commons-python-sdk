@@ -13,21 +13,21 @@ agents that read and write a site through its API.
 
 ## Getting it
 
-Any of these, with a release tag (here `v0.1.0`) or `main`:
+Any of these, with a release tag (here `v0.1.1`) or `main`:
 
 ```sh
 # Download the one file next to your scripts.
-curl -fsSLO https://raw.githubusercontent.com/FormalCommons/commons-python-sdk/v0.1.0/commons_sdk.py
+curl -fsSLO https://raw.githubusercontent.com/FormalCommons/commons-python-sdk/v0.1.1/commons_sdk.py
 
 # Without curl:
-python3 -c "import urllib.request as u; u.urlretrieve('https://raw.githubusercontent.com/FormalCommons/commons-python-sdk/v0.1.0/commons_sdk.py', 'commons_sdk.py')"
+python3 -c "import urllib.request as u; u.urlretrieve('https://raw.githubusercontent.com/FormalCommons/commons-python-sdk/v0.1.1/commons_sdk.py', 'commons_sdk.py')"
 
 # Or clone the repository and put it on PYTHONPATH.
-git clone --depth 1 --branch v0.1.0 https://github.com/FormalCommons/commons-python-sdk
+git clone --depth 1 --branch v0.1.1 https://github.com/FormalCommons/commons-python-sdk
 export PYTHONPATH="$PWD/commons-python-sdk:$PYTHONPATH"
 
 # Or, where pip is available:
-pip install git+https://github.com/FormalCommons/commons-python-sdk@v0.1.0
+pip install git+https://github.com/FormalCommons/commons-python-sdk@v0.1.1
 ```
 
 `commons_sdk.__version__` says which version you have.
@@ -134,3 +134,8 @@ except cs.CommonsError as error:
 ```sh
 python3 -m unittest  # the tests run against a small fake site on localhost
 ```
+
+## License
+
+Apache License, Version 2.0: see [LICENSE](LICENSE). `commons_sdk.py` carries the same license
+(`SPDX-License-Identifier: Apache-2.0`), so a downloaded copy says so on its own.

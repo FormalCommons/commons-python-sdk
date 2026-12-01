@@ -1,0 +1,23 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Tests
+        run: python -m unittest -v
+      - name: The version in the module matches pyproject.toml
+        run: |
+          python -c "import commons_sdk, tomllib; v = tomllib.load(open('pyproject.toml', 'rb'))['project']['version']; assert commons_sdk.__version__ == v, (commons_sdk.__version__, v)" 2>/dev/null \
+            || python -c "import commons_sdk, re; v = re.search(r'^version = \"(.+)\"', open('pyproject.toml').read(), re.M).group(1); assert commons_sdk.__version__ == v, (commons_sdk.__version__, v)"
