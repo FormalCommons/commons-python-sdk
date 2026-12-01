@@ -17,6 +17,7 @@ up to date, and building changes the way the guide describes them.
 
 from __future__ import annotations
 
+import contextlib
 import gzip
 import json
 import os
@@ -27,7 +28,13 @@ import urllib.request
 from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
-__version__ = "0.1.1"
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None  # type: ignore[assignment]
+    import msvcrt
+
+__version__ = "0.1.2"
 
 __all__ = [
     "CommonsError",
@@ -347,10 +354,14 @@ class Mirror:
 
     The first ``sync()`` reads the whole site in one request; each later one asks only for what
     changed since the last (``items.json?since=<asOf>``), however long ago that was, and drops
-    retired items. It is safe for several processes to sync the same file: each writes the whole
-    file at once, and an item is only ever replaced by the same or a newer revision. Use it like a
-    read-only dict from tag to item: ``mirror["2M7QD"]["body"]``, ``len(mirror)``,
-    ``for tag in mirror``.
+    retired items. Use it like a read-only dict from tag to item: ``mirror["2M7QD"]["body"]``,
+    ``len(mirror)``, ``for tag in mirror``.
+
+    Several processes may sync the same file: each sync holds a lock (on ``<path>.lock``, next to
+    the file) from reading the file to saving it, so syncs take turns, and each starts from what
+    the one before it saved; none can roll another back. The file is replaced in one step, so a
+    reader never sees half of it. (The lock is an OS file lock, which may not hold across machines
+    on a network file system.)
     """
 
     def __init__(self, site: Site, path: str | os.PathLike[str], fields: Iterable[str] = ("body", "links")) -> None:
@@ -374,19 +385,21 @@ class Mirror:
 
     def sync(self) -> dict:
         """Brings the copy up to date and saves it. Returns the tags ``changed`` (added or
-        revised, or whose links changed) and ``retired`` since the last sync."""
-        self._load()  # Another process may have synced meanwhile.
-        reply = self.site.items(self.fields, since=self.as_of)
-        changed = []
-        for item in reply["items"]:
-            known = self._items.get(item["tag"])
-            if known is None or item["revision"] >= known["revision"]:
-                if known != item:
-                    changed.append(item["tag"])
-                self._items[item["tag"]] = item
-        retired = [r["tag"] for r in reply.get("retired", []) if self._items.pop(r["tag"], None) is not None]
-        self.as_of = reply["asOf"]
-        self._save()
+        revised, or whose links changed) and ``retired`` since the last sync (this process's or
+        another's)."""
+        with _locked(self.path + ".lock"):
+            self._load()  # Another process may have synced meanwhile.
+            reply = self.site.items(self.fields, since=self.as_of)
+            changed = []
+            for item in reply["items"]:
+                known = self._items.get(item["tag"])
+                if known is None or item["revision"] >= known["revision"]:
+                    if known != item:
+                        changed.append(item["tag"])
+                    self._items[item["tag"]] = item
+            retired = [r["tag"] for r in reply.get("retired", []) if self._items.pop(r["tag"], None) is not None]
+            self.as_of = reply["asOf"]
+            self._save()
         return {"changed": changed, "retired": retired}
 
     def _save(self) -> None:
@@ -420,6 +433,33 @@ class Mirror:
 
     def items(self) -> Iterable[tuple[str, dict]]:
         return self._items.items()
+
+
+@contextlib.contextmanager
+def _locked(path: str) -> Iterator[None]:
+    """Holds an exclusive lock on the file at ``path`` (made if missing) while the block runs,
+    waiting for any other holder first."""
+    with open(path, "a+b") as handle:
+        if fcntl is not None:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        else:
+            # msvcrt.locking gives up after ten tries a second apart; keep waiting instead.
+            handle.seek(0)
+            while True:
+                try:
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+                    break
+                except OSError:
+                    continue
+            try:
+                yield
+            finally:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 # Changes, built as the guide describes them. Pass one to Site.propose, or a list of them.

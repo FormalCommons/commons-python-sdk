@@ -221,6 +221,43 @@ class MirrorTest(unittest.TestCase):
         self.assertEqual(cs.Mirror(cs.Site("https://example.org", "t", "a"), self.path).as_of, None)
         self.assertEqual(cs.Mirror(self.site, self.path, ["links", "body"]).as_of, "t1", "the order of fields doesn't matter")
 
+    def test_syncs_of_one_file_take_turns_so_none_rolls_another_back(self):
+        class StubSite:
+            def __init__(self, replies, before=None):
+                self.url, self.replies, self.before, self.sinces = "https://example.org", replies, before, []
+
+            def items(self, fields, since=None):
+                self.sinces.append(since)
+                if self.before:
+                    self.before()
+                return self.replies.pop(0)
+
+        cs.Mirror(StubSite([{"asOf": "t0", "items": [{"tag": "AAAAA", "revision": 1}]}]), self.path).sync()
+        # A starts first, and its reply is slow; B starts while A waits for it.
+        fetching, release = threading.Event(), threading.Event()
+
+        def slow():
+            fetching.set()
+            release.wait(5)
+
+        a = cs.Mirror(StubSite([{"asOf": "t1", "items": [{"tag": "AAAAA", "revision": 2}]}], before=slow), self.path)
+        b_site = StubSite([{"asOf": "t2", "items": [{"tag": "AAAAA", "revision": 3}], "retired": []}])
+        b = cs.Mirror(b_site, self.path)
+        first = threading.Thread(target=a.sync)
+        first.start()
+        self.assertTrue(fetching.wait(5))
+        second = threading.Thread(target=b.sync)
+        second.start()
+        second.join(0.5)
+        self.assertTrue(second.is_alive(), "the second sync waits for the first to save")
+        release.set()
+        first.join(5)
+        second.join(5)
+        with open(self.path, encoding="utf-8") as file:
+            saved = json.load(file)
+        self.assertEqual((saved["asOf"], saved["items"]["AAAAA"]["revision"]), ("t2", 3), "the newest sync is what stays")
+        self.assertEqual(b_site.sinces, ["t1"], "the second started from what the first saved")
+
     def last_query(self):
         return self.fake.requests[-1]["query"]
 
