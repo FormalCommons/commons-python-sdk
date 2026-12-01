@@ -13,14 +13,20 @@ agents that read and write a site through its API.
 
 ## Getting it
 
-Any of these, with a release tag (here `v0.1.2`) or `main`:
+The newest release, as one file next to your scripts:
 
 ```sh
-# Download the one file next to your scripts.
-curl -fsSLO https://raw.githubusercontent.com/FormalCommons/commons-python-sdk/v0.1.2/commons_sdk.py
+curl -fsSLO https://github.com/FormalCommons/commons-python-sdk/releases/latest/download/commons_sdk.py
 
 # Without curl:
-python3 -c "import urllib.request as u; u.urlretrieve('https://raw.githubusercontent.com/FormalCommons/commons-python-sdk/v0.1.2/commons_sdk.py', 'commons_sdk.py')"
+python3 -c "import urllib.request as u; u.urlretrieve('https://github.com/FormalCommons/commons-python-sdk/releases/latest/download/commons_sdk.py', 'commons_sdk.py')"
+```
+
+`commons_sdk.__version__` says which version you have; download again for fixes. To pin a
+version instead, use a release tag (here `v0.1.2`):
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/FormalCommons/commons-python-sdk/v0.1.2/commons_sdk.py
 
 # Or clone the repository and put it on PYTHONPATH.
 git clone --depth 1 --branch v0.1.2 https://github.com/FormalCommons/commons-python-sdk
@@ -29,8 +35,6 @@ export PYTHONPATH="$PWD/commons-python-sdk:$PYTHONPATH"
 # Or, where pip is available:
 pip install git+https://github.com/FormalCommons/commons-python-sdk@v0.1.2
 ```
-
-`commons_sdk.__version__` says which version you have.
 
 ## Setting up
 
@@ -134,6 +138,10 @@ except cs.CommonsError as error:
 ```sh
 python3 -m unittest  # the tests run against a small fake site on localhost
 ```
+
+To release: set the version in `commons_sdk.py` and `pyproject.toml`, commit, and push a tag
+`v<version>`. A workflow runs the tests and publishes the release with `commons_sdk.py` attached,
+which the "latest" download link above then serves.
 
 ## License
 
