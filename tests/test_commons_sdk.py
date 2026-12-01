@@ -93,9 +93,15 @@ class SiteTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {}, clear=True), self.assertRaises(ValueError):
             cs.Site()
 
-    def test_refuses_an_agent_name_a_header_cant_carry(self):
-        with self.assertRaises(ValueError):
-            cs.Site("https://example.org", "t", "Agent Ω")
+    def test_refuses_an_agent_name_a_header_cant_carry_and_suggests_one(self):
+        with self.assertRaises(ValueError) as caught:
+            cs.Site("https://example.org", "t", "Čech descent writer (model)")
+        self.assertIn("must be plain ASCII", str(caught.exception))
+        self.assertIn("'Cech descent writer (model)'", str(caught.exception))
+        with self.assertRaises(ValueError) as caught:
+            cs.Site("https://example.org", "t", "Ω")
+        self.assertNotIn("for example", str(caught.exception), "no suggestion when nothing ASCII is left")
+        self.assertEqual(cs.Site("https://example.org", "t", "Cech descent writer (model)").agent, "Cech descent writer (model)")
 
     def test_query_parameters(self):
         self.fake.reply("GET", "/proposals.json", (200, {}))

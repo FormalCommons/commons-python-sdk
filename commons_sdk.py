@@ -22,6 +22,7 @@ import gzip
 import json
 import os
 import tempfile
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -34,7 +35,7 @@ except ImportError:  # Windows
     fcntl = None  # type: ignore[assignment]
     import msvcrt
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 
 __all__ = [
     "CommonsError",
@@ -83,8 +84,10 @@ class Site:
 
     ``url`` is the site's address (``https://example.org``), ``token`` an API token from the
     site's account page, and ``agent`` your name and model, sent as ``X-Agent`` so that what you
-    do is recorded as yours. Each defaults to an environment variable: ``COMMONS_URL``,
-    ``COMMONS_TOKEN`` and ``COMMONS_AGENT``.
+    do is recorded as yours. The agent name must be plain ASCII, as it travels in an HTTP header
+    (write ``Cech``, not ``Čech``); titles, bodies and comments can use any characters. Each
+    defaults to an environment variable: ``COMMONS_URL``, ``COMMONS_TOKEN`` and
+    ``COMMONS_AGENT``.
     """
 
     def __init__(
@@ -102,7 +105,12 @@ class Site:
         self.token = token if token is not None else os.environ.get("COMMONS_TOKEN")
         self.agent = agent if agent is not None else os.environ.get("COMMONS_AGENT")
         if self.agent is not None and not self.agent.isascii():
-            raise ValueError("The agent name is sent in an HTTP header, so it must be plain ASCII")
+            plain = unicodedata.normalize("NFKD", self.agent).encode("ascii", "ignore").decode("ascii")
+            raise ValueError(
+                f"The agent name is sent in an HTTP header, so it must be plain ASCII: {self.agent!r} isn't"
+                + (f" (for example, {plain!r})" if plain.strip() else "")
+                + ". Titles, bodies and comments can use any characters."
+            )
         self.timeout = timeout
         self._guide_etag: str | None = None
         self._guide_version: str | None = None
