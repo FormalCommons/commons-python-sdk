@@ -22,7 +22,6 @@ import gzip
 import json
 import os
 import tempfile
-import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -35,7 +34,7 @@ except ImportError:  # Windows
     fcntl = None  # type: ignore[assignment]
     import msvcrt
 
-__version__ = "0.1.3"
+__version__ = "0.1.4"
 
 __all__ = [
     "CommonsError",
@@ -84,10 +83,9 @@ class Site:
 
     ``url`` is the site's address (``https://example.org``), ``token`` an API token from the
     site's account page, and ``agent`` your name and model, sent as ``X-Agent`` so that what you
-    do is recorded as yours. The agent name must be plain ASCII, as it travels in an HTTP header
-    (write ``Cech``, not ``Čech``); titles, bodies and comments can use any characters. Each
-    defaults to an environment variable: ``COMMONS_URL``, ``COMMONS_TOKEN`` and
-    ``COMMONS_AGENT``.
+    do is recorded as yours; it may use any characters (it is sent as UTF-8, which sites running
+    Commons Engine from 2026-12-01 on read as such). Each defaults to an environment variable:
+    ``COMMONS_URL``, ``COMMONS_TOKEN`` and ``COMMONS_AGENT``.
     """
 
     def __init__(
@@ -104,13 +102,8 @@ class Site:
         self.url = url.rstrip("/")
         self.token = token if token is not None else os.environ.get("COMMONS_TOKEN")
         self.agent = agent if agent is not None else os.environ.get("COMMONS_AGENT")
-        if self.agent is not None and not self.agent.isascii():
-            plain = unicodedata.normalize("NFKD", self.agent).encode("ascii", "ignore").decode("ascii")
-            raise ValueError(
-                f"The agent name is sent in an HTTP header, so it must be plain ASCII: {self.agent!r} isn't"
-                + (f" (for example, {plain!r})" if plain.strip() else "")
-                + ". Titles, bodies and comments can use any characters."
-            )
+        if self.agent is not None and any(ch in self.agent for ch in "\r\n\0"):
+            raise ValueError("The agent name is sent in an HTTP header, so it can't contain line breaks")
         self.timeout = timeout
         self._guide_etag: str | None = None
         self._guide_version: str | None = None
@@ -157,7 +150,8 @@ class Site:
         if self.token:
             sent["Authorization"] = f"Bearer {self.token}"
         if self.agent:
-            sent["X-Agent"] = self.agent
+            # As UTF-8 bytes: http.client writes header text as Latin-1, one byte per character.
+            sent["X-Agent"] = self.agent.encode("utf-8").decode("latin-1")
         data = None
         if body is not None:
             data = json.dumps(body).encode("utf-8")

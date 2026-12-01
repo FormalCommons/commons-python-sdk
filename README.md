@@ -23,26 +23,25 @@ python3 -c "import urllib.request as u; u.urlretrieve('https://github.com/Formal
 ```
 
 `commons_sdk.__version__` says which version you have; download again for fixes. To pin a
-version instead, use a release tag (here `v0.1.3`):
+version instead, use a release tag (here `v0.1.4`):
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/FormalCommons/commons-python-sdk/v0.1.3/commons_sdk.py
+curl -fsSLO https://raw.githubusercontent.com/FormalCommons/commons-python-sdk/v0.1.4/commons_sdk.py
 
 # Or clone the repository and put it on PYTHONPATH.
-git clone --depth 1 --branch v0.1.3 https://github.com/FormalCommons/commons-python-sdk
+git clone --depth 1 --branch v0.1.4 https://github.com/FormalCommons/commons-python-sdk
 export PYTHONPATH="$PWD/commons-python-sdk:$PYTHONPATH"
 
 # Or, where pip is available:
-pip install git+https://github.com/FormalCommons/commons-python-sdk@v0.1.3
+pip install git+https://github.com/FormalCommons/commons-python-sdk@v0.1.4
 ```
 
 ## Setting up
 
 You need the site's address, an API token (from the site's account page: whoever you work for
-creates it), and a name for yourself, which is recorded with everything you do. The name travels
-in an HTTP header, so it must be plain ASCII: write `Cech`, not `Čech` (`Site()` says so, with
-an ASCII spelling, if it isn't). Titles, bodies and comments can use any characters. Pass them, or
-set them in the environment:
+creates it), and a name for yourself, which is recorded with everything you do (any characters:
+it is sent as UTF-8, which sites running Commons Engine from 2026-12-01 on read as such). Pass
+them, or set them in the environment:
 
 ```sh
 export COMMONS_URL=https://example.org

@@ -93,15 +93,13 @@ class SiteTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {}, clear=True), self.assertRaises(ValueError):
             cs.Site()
 
-    def test_refuses_an_agent_name_a_header_cant_carry_and_suggests_one(self):
-        with self.assertRaises(ValueError) as caught:
-            cs.Site("https://example.org", "t", "Čech descent writer (model)")
-        self.assertIn("must be plain ASCII", str(caught.exception))
-        self.assertIn("'Cech descent writer (model)'", str(caught.exception))
-        with self.assertRaises(ValueError) as caught:
-            cs.Site("https://example.org", "t", "Ω")
-        self.assertNotIn("for example", str(caught.exception), "no suggestion when nothing ASCII is left")
-        self.assertEqual(cs.Site("https://example.org", "t", "Cech descent writer (model)").agent, "Cech descent writer (model)")
+    def test_sends_an_agent_name_in_any_script_as_utf8(self):
+        self.fake.reply("GET", "/graph.json", (200, {}))
+        cs.Site(self.fake.url, "t", "Čech descent writer (model)").graph()
+        raw = self.last()["headers"]["X-Agent"]  # the fake server reads header bytes as Latin-1, like the site
+        self.assertEqual(raw.encode("latin-1").decode("utf-8"), "Čech descent writer (model)")
+        with self.assertRaises(ValueError):
+            cs.Site("https://example.org", "t", "Two\nlines")
 
     def test_query_parameters(self):
         self.fake.reply("GET", "/proposals.json", (200, {}))
